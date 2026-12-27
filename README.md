@@ -1,13 +1,28 @@
 # VoiceLight Demo
 
-An ESP32-S3 offline voice-controlled physical light-switch prototype. This repository contains the currently tested firmware source for the microphone, wake-word/command recognition, SG90 servo, and MAX98357A audio prompts.
+An ESP32-S3 offline voice-controlled physical light-switch prototype. This repository contains the currently tested firmware source for the microphone, wake-word/command recognition, SG90 servo, MAX98357A audio prompts, and BLE phone control.
 
 ## Current behavior
 
 - Wake word: “嗨，乐鑫” (ESP-SR WakeNet model `wn9_hilexin`)
-- Commands: “开灯” and “关灯” (ESP-SR Chinese MultiNet)
+- Voice commands: “开灯” and “关灯” (ESP-SR Chinese MultiNet)
+- BLE device name: `VoiceLight`
+- BLE service `FFF0`, write characteristic `FFF1`
+- Write one byte: ASCII `1` to open, ASCII `0` to close
 - Plays a short startup tone and a different wake acknowledgement tone. These are tones, not spoken Chinese responses.
-- Drives the servo for a timed movement and reverse return. The current values were tuned on one physical unit; they are not angle feedback and may need calibration on another servo.
+- Voice and BLE commands share a queue so they cannot drive the servo simultaneously.
+- Drives the servo for a timed movement and reverse return. Values were tuned on one physical unit; they are not angle feedback and may need calibration on another servo.
+
+## Phone test
+
+Use a BLE GATT client app such as nRF Connect for Mobile:
+
+1. Scan and connect to `VoiceLight`.
+2. Open service `FFF0` and its characteristic `FFF1`.
+3. Write one byte with response: hex `31` means open; hex `30` means close.
+4. Watch the servo unloaded during the first tests.
+
+This is local BLE control while the phone is nearby, not internet remote control. The first firmware has no BLE pairing or authentication; use it only in a trusted nearby environment.
 
 ## Pin map
 

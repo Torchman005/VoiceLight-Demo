@@ -6,6 +6,7 @@
 #include "driver/i2s_std.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "freertos/queue.h"
 #include "esp_afe_sr_iface.h"
 #include "esp_afe_sr_models.h"
 #include "esp_mn_iface.h"
@@ -21,6 +22,19 @@ static const esp_afe_sr_iface_t *afe;
 static esp_afe_sr_data_t *afe_data;
 static volatile bool command_mode = false;
 static srmodel_list_t *sr_models;
+static QueueHandle_t action_queue;
+void ble_control_init(QueueHandle_t queue);
+void servo_action(unsigned pulse_us);
+
+static void servo_action_task(void *) {
+    uint8_t command;
+    while (true) {
+        if (xQueueReceive(action_queue, &command, portMAX_DELAY) == pdTRUE) {
+            if (command == 1) servo_action(1400);
+            else if (command == 2) servo_action(1600);
+        }
+    }
+}
 
 void servo_init();
 void servo_move_us(unsigned pulse_us);
@@ -29,7 +43,7 @@ void servo_action(unsigned pulse_us);
 static i2s_chan_handle_t speaker;
 static TaskHandle_t speaker_task;
 
-static constexpr float PROMPT_PEAK = 7200.f; // 11% of signed 16-bit full scale
+static constexpr float PROMPT_PEAK = 7200.f; // 22% of signed 16-bit full scale
 static void play_prompt(void *) {
     // Identical stereo slots work with left, right or mixed mono output.
     static int16_t frames[1600 * 2];
@@ -149,10 +163,12 @@ static void recognition_task(void *) {
                              result->string, result->command_id[0], result->prob[0]);
                     if (result->command_id[0] == 1) {
                         ESP_LOGI(TAG, "Open light: servo to first position");
-                        servo_action(1400);
+                        const uint8_t command = 1;
+                        xQueueSend(action_queue, &command, 0);
                     } else if (result->command_id[0] == 2) {
                         ESP_LOGI(TAG, "Close light: servo to second position");
-                        servo_action(1600);
+                        const uint8_t command = 2;
+                        xQueueSend(action_queue, &command, 0);
                     }
                 }
                 command_mode = false;
@@ -169,6 +185,13 @@ static void recognition_task(void *) {
 
 extern "C" void app_main(void) {
     servo_init();
+    action_queue = xQueueCreate(4, sizeof(uint8_t));
+    ESP_ERROR_CHECK(action_queue ? ESP_OK : ESP_ERR_NO_MEM);
+    if (xTaskCreate(servo_action_task, "servo_action", 3072, nullptr, 4, nullptr) != pdPASS) {
+        ESP_LOGE(TAG, "Could not create servo action task");
+        return;
+    }
+    ble_control_init(action_queue);
     i2s_chan_config_t channel_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     ESP_ERROR_CHECK(i2s_new_channel(&channel_cfg, nullptr, &rx_channel));
     i2s_std_config_t std_cfg = {
