@@ -42,8 +42,9 @@ void servo_move_us(unsigned pulse_us) {
 
 void servo_action(unsigned pulse_us) {
     // Apply the switch direction briefly, then counter-rotate to the
-    // approximate home position and send neutral. Trial: 200 ms * 65/45,
-    // return: 180 ms * 65/45 * 100/90 for a smaller reverse offset.
+    // approximate home position and send neutral. The 65-degree trial used 290 ms;
+    // scale both intervals to 75 degrees (about 335 ms) and keep the
+    // calibrated reverse speed (90 us from neutral).
     servo_move_us(pulse_us);
     vTaskDelay(pdMS_TO_TICKS(335));
     const unsigned return_us = pulse_us < 1500 ? 1590 : 1410;
