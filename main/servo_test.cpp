@@ -45,11 +45,11 @@ void servo_action(unsigned pulse_us) {
     // approximate home position and send neutral. Trial: 200 ms * 65/45,
     // return: 180 ms * 65/45 * 100/90 for a smaller reverse offset.
     servo_move_us(pulse_us);
-    vTaskDelay(pdMS_TO_TICKS(290));
+    vTaskDelay(pdMS_TO_TICKS(335));
     const unsigned return_us = pulse_us < 1500 ? 1590 : 1410;
     ESP_LOGI(TAG_SERVO, "Returning toward home with %u us", return_us);
     servo_move_us(return_us);
-    vTaskDelay(pdMS_TO_TICKS(290));
+    vTaskDelay(pdMS_TO_TICKS(335));
     servo_move_us(1500);
 }
 
