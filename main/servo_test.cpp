@@ -41,16 +41,19 @@ void servo_move_us(unsigned pulse_us) {
 }
 
 void servo_action(unsigned pulse_us) {
-    // Apply the switch direction briefly, then counter-rotate to the
-    // approximate home position and send neutral. The 65-degree trial used 290 ms;
-    // scale both intervals to 75 degrees (about 335 ms) and keep the
-    // calibrated reverse speed (90 us from neutral).
+    // Timed rotation, not absolute positioning. Calibrate each return separately.
+    constexpr unsigned travel_ms = 335;
+    constexpr unsigned on_return_ms = 305;
+    constexpr unsigned off_return_ms = 315;
+    const bool opening = pulse_us < 1500;
+    const unsigned return_us = opening ? 1590 : 1410;
+    const unsigned return_ms = opening ? on_return_ms : off_return_ms;
+    ESP_LOGI(TAG_SERVO, "%s: travel %u ticks, return %u ticks at %u us",
+             opening ? "ON" : "OFF", (unsigned)pdMS_TO_TICKS(travel_ms),
+             (unsigned)pdMS_TO_TICKS(return_ms), return_us);
     servo_move_us(pulse_us);
-    vTaskDelay(pdMS_TO_TICKS(335));
-    const unsigned return_us = pulse_us < 1500 ? 1590 : 1410;
-    ESP_LOGI(TAG_SERVO, "Returning toward home with %u us", return_us);
+    vTaskDelay(pdMS_TO_TICKS(travel_ms));
     servo_move_us(return_us);
-    vTaskDelay(pdMS_TO_TICKS(335));
+    vTaskDelay(pdMS_TO_TICKS(return_ms));
     servo_move_us(1500);
 }
-
